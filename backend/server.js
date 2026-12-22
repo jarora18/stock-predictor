@@ -12,13 +12,14 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 4000;
 const STOCK_API_KEY = process.env.STOCK_API_KEY;
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 // Cache responses for 5 minutes so we don't blow through free-tier rate limits
 // when multiple people (or the same person refreshing) hit the same symbol.
 const cache = new NodeCache({ stdTTL: 300 });
 
-if (!STOCK_API_KEY || !OPENAI_API_KEY) {
+if (!STOCK_API_KEY || !GEMINI_API_KEY) {
   console.warn(
     '\n⚠️  Missing API keys. Copy .env.example to .env and add your keys before running requests.\n'
   );
@@ -85,7 +86,7 @@ app.get('/api/stock/:symbol', async (req, res) => {
 /**
  * POST /api/analyze
  * Body: { symbol: string, prices: Array<{date, close, ...}> }
- * Sends recent price data to OpenAI and asks for a plain-language
+ * Sends recent price data to Google Gemini and asks for a plain-language
  * trend summary. This is commentary/analysis, NOT a price prediction —
  * no model can reliably predict future prices.
  */
@@ -112,39 +113,46 @@ Summarize the trend (up/down/sideways), note the highest and lowest closing pric
 window, comment on volatility, and mention any notable pattern. Do not predict future prices.`;
 
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.4,
-      }),
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.4 },
+        }),
+      }
+    );
 
     const data = await response.json();
 
     if (data.error) {
-      console.error('OpenAI API error:', data.error);
-      return res.status(502).json({ error: data.error.message || 'OpenAI API error.' });
+      console.error('Gemini API error:', data.error);
+      return res.status(502).json({ error: data.error.message || 'Gemini API error.' });
     }
 
-    const analysis = data.choices?.[0]?.message?.content || 'No analysis returned.';
+    const analysis =
+      data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') ||
+      'No analysis returned.';
     res.json({ symbol, analysis });
   } catch (err) {
-    console.error('Error calling OpenAI:', err);
+    console.error('Error calling Gemini:', err);
     res.status(500).json({ error: 'Failed to generate analysis.' });
   }
 });
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 Backend running at http://localhost:${PORT}\n`);
-});
+// Only listen on a port when running locally; Vercel runs the exported app itself
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Backend running at http://localhost:${PORT}\n`);
+  });
+}
+
+export default app;
