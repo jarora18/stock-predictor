@@ -34,6 +34,8 @@ export default function App() {
     setPrices([]);
     setLoadingPrices(true);
 
+    // Step 1: fetch price data
+    let priceData;
     try {
       const res = await fetch(`${API_BASE}/api/stock/${clean}`);
       const data = await res.json();
@@ -44,16 +46,24 @@ export default function App() {
         return;
       }
 
+      priceData = data.prices;
       setSymbol(clean);
-      setPrices(data.prices);
+      setPrices(priceData);
+    } catch (err) {
+      console.error(err);
+      setError('Could not reach the backend. Is it running on port 4000?');
       setLoadingPrices(false);
+      return;
+    }
+    setLoadingPrices(false);
 
-      // Kick off AI analysis once price data is in
-      setLoadingAnalysis(true);
+    // Step 2: fetch AI commentary (failures here only affect the commentary panel)
+    setLoadingAnalysis(true);
+    try {
       const analysisRes = await fetch(`${API_BASE}/api/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol: clean, prices: data.prices }),
+        body: JSON.stringify({ symbol: clean, prices: priceData }),
       });
       const analysisData = await analysisRes.json();
 
@@ -62,13 +72,11 @@ export default function App() {
       } else {
         setAnalysis(analysisData.analysis);
       }
-      setLoadingAnalysis(false);
     } catch (err) {
       console.error(err);
-      setError('Could not reach the backend. Is it running on port 4000?');
-      setLoadingPrices(false);
-      setLoadingAnalysis(false);
+      setAnalysisError('Could not generate AI commentary. Try again.');
     }
+    setLoadingAnalysis(false);
   };
 
   const latest = prices[prices.length - 1];
