@@ -2,13 +2,11 @@
   "services": {
     "frontend": {
       "root": "frontend",
-      "framework": "vite",
-      "routePrefix": "/"
+      "framework": "vite"
     },
     "backend": {
       "root": "backend",
-      "framework": "express",
-      "routePrefix": "/api"
+      "framework": "express"
     }
   }
 }
