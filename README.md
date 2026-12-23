@@ -1,5 +1,10 @@
 # Stock Analysis Terminal (React + Node + OpenAI)
 
+## Live Demo
+
+* **Frontend (App):** [https://stock-predictor-alpha-opal.vercel.app](https://stock-predictor-alpha-opal.vercel.app)
+* **Backend (API):** [https://stock-predictor-backend-two.vercel.app](https://stock-predictor-backend-two.vercel.app)
+
 A small full-stack app that pulls historical stock prices and generates
 plain-language AI commentary on the trend. It does **not** predict future
 prices — no model can do that reliably — it summarizes historical patterns.
